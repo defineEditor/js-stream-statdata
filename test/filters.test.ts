@@ -305,3 +305,38 @@ test('countFiltered returns metadata.records when no filter is provided', async 
     expect(page.data.length).toEqual(5);
     expect(page.totalFilteredRecords).toEqual(metadata.records);
 });
+
+test('countFiltered handles length -1, start at metadata.records, and chunkSize 1', async () => {
+    const filePath = path.join(__dirname, 'data', 'sample.sas7bdat');
+    const data = new DatasetSas7BDat(filePath);
+    const metadata = await data.getMetadata();
+    const filter = {
+        conditions: [{ variable: 'SEX', operator: 'eq', value: 'F' }],
+        connectors: [],
+    } as BasicFilter;
+
+    const full = await data.getData({
+        start: 0,
+        chunkSize: 1,
+        filter,
+        filterColumns: ['NAME', 'SEX', 'AGE'],
+        countFiltered: true,
+    });
+
+    expect(full.lastRow).toEqual(metadata.records - 1);
+    expect(full.endReached).toEqual(true);
+    expect(full.totalFilteredRecords).toEqual(full.data.length);
+
+    const atEnd = await data.getData({
+        start: metadata.records,
+        length: 5,
+        filter,
+        filterColumns: ['NAME', 'SEX', 'AGE'],
+        countFiltered: true,
+    });
+
+    expect(atEnd.data).toEqual([]);
+    expect(atEnd.lastRow).toEqual(metadata.records - 1);
+    expect(atEnd.endReached).toEqual(true);
+    expect(atEnd.totalFilteredRecords).toEqual(full.totalFilteredRecords);
+});

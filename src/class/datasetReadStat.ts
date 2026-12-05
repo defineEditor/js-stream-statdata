@@ -274,21 +274,28 @@ class DatasetReadStat {
         rows: ItemDataArray[],
         selectedMetadataColumns: ItemDescription[],
     ): ItemDataObject[] {
+        if (rows.length === 0) {
+            return [];
+        }
+
+        const useDatasetIndexes =
+            rows[0].length === this.metadata.columns.length;
+        const datasetColumnIndexes = new Map(
+            this.metadata.columns.map((column, index) => [column.name, index]),
+        );
+        const columnMappings = selectedMetadataColumns.map((column, index) => ({
+            name: column.name,
+            rowIndex: useDatasetIndexes
+                ? (datasetColumnIndexes.get(column.name) ?? index)
+                : index,
+        }));
+
         return rows.map((row) => {
             const obj: ItemDataObject = {};
-            const useDatasetIndexes =
-                row.length === this.metadata.columns.length;
-
-            selectedMetadataColumns.forEach((column, index) => {
-                const rowIndex = useDatasetIndexes
-                    ? this.metadata.columns.findIndex(
-                        (metadataColumn) =>
-                            metadataColumn.name === column.name,
-                    )
-                    : index;
-                obj[column.name] = row[rowIndex];
-            });
-
+            for (let i = 0; i < columnMappings.length; i++) {
+                const mapping = columnMappings[i];
+                obj[mapping.name] = row[mapping.rowIndex];
+            }
             return obj;
         });
     }
@@ -636,8 +643,12 @@ class DatasetReadStat {
         }
 
         const uniqueCount: { [name: string]: number } = {};
+        const seenValues: {
+            [name: string]: Set<string | number | boolean | null>;
+        } = {};
         columns.forEach((column) => {
             uniqueCount[column] = 0;
+            seenValues[column] = new Set();
             result[column] = { values: [], counts: {} };
         });
         const columnsInDatasetOrder = this.metadata.columns
@@ -656,8 +667,9 @@ class DatasetReadStat {
 
                         if (
                             (limit === 0 || uniqueCount[column] < limit) &&
-                            !result[column].values.includes(value)
+                            !seenValues[column].has(value)
                         ) {
+                            seenValues[column].add(value);
                             result[column].values.push(value);
                             uniqueCount[column] += 1;
                         }

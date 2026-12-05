@@ -1,4 +1,5 @@
 import path from 'path';
+import { BasicFilter } from 'js-array-filter';
 import { DatasetSpss, DatasetStata } from '../src/index';
 
 const sampleDTA = path.join(__dirname, 'data', 'sample.dta');
@@ -368,4 +369,58 @@ describe('DatasetSpss', () => {
             endReached: false,
         });
     });
+
+    test.each([
+        ['dta', sampleDTA],
+        ['sav', sampleSAV],
+        ['zsav', sampleZSAV],
+        ['por', samplePOR],
+    ])(
+        'filters and counts %s records with countFiltered',
+        async (format, filePath) => {
+            const data =
+                format === 'dta'
+                    ? new DatasetStata(filePath)
+                    : new DatasetSpss(filePath);
+            const filter: BasicFilter = {
+                conditions: [{ variable: 'mylabl', operator: 'eq', value: 1 }],
+                connectors: [],
+            };
+
+            await expect(
+                data.getData({
+                    start: 0,
+                    length: 2,
+                    filter,
+                    filterColumns: ['mychar', 'mynum'],
+                }),
+            ).resolves.toEqual({
+                data: [
+                    ['a', 1.1],
+                    ['c', -1000.3],
+                ],
+                lastRow: 2,
+                endReached: false,
+            });
+
+            await expect(
+                data.getData({
+                    start: 0,
+                    length: 2,
+                    chunkSize: 1,
+                    filter,
+                    filterColumns: ['mychar', 'mynum'],
+                    countFiltered: true,
+                }),
+            ).resolves.toEqual({
+                data: [
+                    ['a', 1.1],
+                    ['c', -1000.3],
+                ],
+                lastRow: 2,
+                endReached: false,
+                totalFilteredRecords: 3,
+            });
+        },
+    );
 });
