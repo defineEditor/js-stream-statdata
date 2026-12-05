@@ -16,6 +16,7 @@ const values = {
     'iconv-include':
         process.env.ICONV_INCLUDE_DIR || 'src/binding/libiconv/include',
     'iconv-lib': process.env.ICONV_LIB_PATH || '',
+    'iconv-extra-lib': process.env.ICONV_EXTRA_LIB_PATH || '',
     'iconv-x64': process.env.ICONV_X64_LIB || 'src/binding/libiconv/x64/libiconv.lib',
     'iconv-ia32': process.env.ICONV_IA32_LIB || win32LibPath,
 };

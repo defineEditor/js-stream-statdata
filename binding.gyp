@@ -4,6 +4,7 @@
     "node_import_lib%": "<!(node scripts/gyp.mjs node-lib)",
     "iconv_include_dir%": "<!(node scripts/gyp.mjs iconv-include)",
     "iconv_lib_path%": "<!(node scripts/gyp.mjs iconv-lib)",
+    "iconv_extra_lib_path%": "<!(node scripts/gyp.mjs iconv-extra-lib)",
     "iconv_x64_lib%": "<!(node scripts/gyp.mjs iconv-x64)",
     "iconv_ia32_lib%": "<!(node scripts/gyp.mjs iconv-ia32)"
   },
@@ -190,6 +191,13 @@
               "link_settings": {
                 "libraries": [
                   "<(iconv_lib_path)"
+                ]
+              }
+            }],
+            ["iconv_extra_lib_path!=''", {
+              "link_settings": {
+                "libraries": [
+                  "<(iconv_extra_lib_path)"
                 ]
               }
             }],

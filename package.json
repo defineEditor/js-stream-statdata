@@ -22,6 +22,7 @@
         "build:native": "node-gyp rebuild",
         "install": "node-gyp-build",
         "prebuild-win": "prebuildify --name node.napi --platform win32 --arch x64 && prebuildify --name node.napi --platform win32 --arch ia32",
+        "prebuild-win-arm64": "prebuildify --name node.napi.armv8 --platform win32 --arch arm64",
         "prebuild-win-cross-x64": "bash scripts/prebuild-win-cross.sh x64",
         "prebuild-win-cross-ia32": "bash scripts/prebuild-win-cross.sh ia32",
         "prebuild-win-cross": "npm run prebuild-win-cross-x64 && npm run prebuild-win-cross-ia32",
