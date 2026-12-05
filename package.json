@@ -45,7 +45,11 @@
         "spss",
         "librdata",
         "rdata",
-        "rds"
+        "rds",
+        "zsav",
+        "sav",
+        "por",
+        "dta"
     ],
     "prettier": {
         "tabWidth": 4,

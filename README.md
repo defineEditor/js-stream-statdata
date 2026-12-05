@@ -1,6 +1,6 @@
-# js-stream-sas7bdat
+# js-stream-statdata
 
-js-stream-sas7bdat is a TypeScript library for streaming and processing statistical datasets through the ReadStat and librdata C libraries in Node.js.
+js-stream-statdata is a TypeScript library for streaming and processing statistical datasets through the ReadStat and librdata C libraries in Node.js.
 
 It supports these formats:
 
@@ -24,7 +24,7 @@ The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 ## Installation
 
 ```sh
-npm install js-stream-sas7bdat
+npm install js-stream-statdata
 ```
 
 ## Building Node extension
@@ -69,7 +69,7 @@ The project includes prebuild binaries which were tested for Linux x64 and Windo
 Use `createDatasetReader` when you want the library to select the correct reader from the file extension.
 
 ```ts
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sav');
 const metadata = await dataset.getMetadata();
@@ -87,7 +87,7 @@ import DatasetSas7BDat, {
   DatasetReadStat,
   DatasetSpss,
   DatasetStata,
-} from 'js-stream-sas7bdat';
+} from 'js-stream-statdata';
 
 const sasDataset = new DatasetSas7BDat('/path/to/sample.sas7bdat');
 const stataDataset = new DatasetStata('/path/to/sample.dta');
@@ -152,7 +152,7 @@ Filtering is supported by `getData()` through the `js-array-filter` package.
 
 ```ts
 import Filter from 'js-array-filter';
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sas7bdat');
 const metadata = await dataset.getMetadata();
