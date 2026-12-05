@@ -384,14 +384,10 @@ class DatasetReader {
         };
     }
 
-    private readFilteredRows(
-        start: number,
-        length: number,
-        streamChunkSize: number,
-        filterClass: Filter,
-        selection: ColumnSelection,
-        countFiltered: boolean,
-    ): ReadRowsResult {
+    private prepareProjectedFilter(filterClass: Filter): {
+        filterProjectionColumns: string[];
+        projectedFilter: Filter;
+    } {
         const filterDefinition = filterClass.toBasicFilter();
         const allFilterVariables = filterDefinition.conditions.map(
             (condition) => condition.variable,
@@ -420,6 +416,23 @@ class DatasetReader {
             filterProjectionMetadata,
             filterDefinition,
         );
+
+        return {
+            filterProjectionColumns,
+            projectedFilter,
+        };
+    }
+
+    private readFilteredRows(
+        start: number,
+        length: number,
+        streamChunkSize: number,
+        filterClass: Filter,
+        selection: ColumnSelection,
+        countFiltered: boolean,
+    ): ReadRowsResult {
+        const { filterProjectionColumns, projectedFilter } =
+            this.prepareProjectedFilter(filterClass);
         const matchedRows: number[] = [];
         let totalFilteredRecords = 0;
         const streamResult = this.binding.readStream(
@@ -568,6 +581,65 @@ class DatasetReader {
             };
         } catch (error) {
             throw new Error(`Failed to read dataset data: ${error}`);
+        }
+    }
+
+    async countFilteredRecords(props?: {
+        filter?: Filter | BasicFilter;
+        chunkSize?: number;
+    }): Promise<{
+        totalFilteredRecords: number;
+    }> {
+        await this.ensureMetadataLoaded();
+
+        if (
+            this.metadata.columns.length === 0 ||
+            this.metadata.records === -1
+        ) {
+            return Promise.reject(
+                new Error('Metadata is not loaded or there are no columns'),
+            );
+        }
+
+        const { filter, chunkSize = 10000 } = props || {};
+
+        try {
+            this.validateGetDataParams(0, -1, chunkSize);
+
+            const filterClass = this.normalizeFilter(filter);
+            if (!filterClass) {
+                return {
+                    totalFilteredRecords: this.metadata.records,
+                };
+            }
+
+            const { filterProjectionColumns, projectedFilter } =
+                this.prepareProjectedFilter(filterClass);
+
+            let totalFilteredRecords = 0;
+            this.binding.readStream(
+                this.filePath,
+                chunkSize,
+                (rows: ItemDataArray[]) => {
+                    for (let index = 0; index < rows.length; index++) {
+                        if (projectedFilter.filterRow(rows[index])) {
+                            totalFilteredRecords += 1;
+                        }
+                    }
+
+                    return undefined;
+                },
+                0,
+                filterProjectionColumns,
+            );
+
+            return {
+                totalFilteredRecords,
+            };
+        } catch (error) {
+            throw new Error(
+                `Failed to count filtered dataset records: ${error}`,
+            );
         }
     }
 

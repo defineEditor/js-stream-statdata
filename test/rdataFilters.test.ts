@@ -165,3 +165,22 @@ test('Chunked filtered reads stop early and preserve last row for RData dataset'
     expect(rows.lastRow).toEqual(2);
     expect(rows.endReached).toEqual(false);
 });
+
+test('countFilteredRecords counts matching records for RData dataset', async () => {
+    const data = new DatasetRData(sampleRDataPath);
+    const metadata = await data.getMetadata();
+
+    await expect(
+        data.countFilteredRecords({
+            chunkSize: 2,
+            filter: {
+                conditions: [{ variable: 'Sex', operator: 'eq', value: 'F' }],
+                connectors: [],
+            },
+        }),
+    ).resolves.toEqual({ totalFilteredRecords: 3 });
+
+    await expect(data.countFilteredRecords()).resolves.toEqual({
+        totalFilteredRecords: metadata.records,
+    });
+});

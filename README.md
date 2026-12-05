@@ -234,6 +234,15 @@ Parameters:
 
 Returns a promise resolving to an object with `data`, `lastRow`, `endReached`, and (when `countFiltered` is `true`) `totalFilteredRecords`.
 
+### `countFilteredRecords(props?)`
+
+Parameters:
+
+- `filter?: Filter | BasicFilter`
+- `chunkSize?: number`
+
+Returns total number of filtered records as `Promise<{ totalFilteredRecords: number }>`.
+
 ### `readRecords(props?)`
 
 Parameters:
