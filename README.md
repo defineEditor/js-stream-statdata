@@ -217,8 +217,9 @@ Parameters:
 - `filterColumns?: string[]`
 - `filter?: Filter | BasicFilter`
 - `chunkSize?: number`
+- `countFiltered?: boolean` count matching records across the entire dataset without loading values beyond `length`
 
-Returns a promise resolving to an object with `data`, `lastRow`, and `endReached`.
+Returns a promise resolving to an object with `data`, `lastRow`, `endReached`, and (when `countFiltered` is `true`) `totalFilteredRecords`.
 
 ### `readRecords(props?)`
 

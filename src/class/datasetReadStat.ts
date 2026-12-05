@@ -21,6 +21,7 @@ type ReadRowsResult = {
     rows: ItemDataArray[];
     lastRow: number;
     endReached: boolean;
+    totalFilteredRecords?: number;
 };
 
 type ColumnSelection = {
@@ -373,12 +374,15 @@ class DatasetReadStat {
     private readFilteredRows(
         start: number,
         length: number,
-        effectiveChunkSize: number,
+        streamChunkSize: number,
         filterClass: Filter,
         selection: ColumnSelection,
+        countFiltered: boolean,
     ): ReadRowsResult {
         const filterDefinition = filterClass.toBasicFilter();
-        const allFilterVariables = filterDefinition.conditions.map((condition) => condition.variable);
+        const allFilterVariables = filterDefinition.conditions.map(
+            (condition) => condition.variable,
+        );
         // Some conditions might have compareVariables
         filterDefinition.conditions.forEach((condition) => {
             if (condition.compareVariable) {
@@ -404,25 +408,38 @@ class DatasetReadStat {
             filterDefinition,
         );
         const matchedRows: number[] = [];
+        let totalFilteredRecords = 0;
         const streamResult = this.binding.readStream(
             this.filePath,
-            effectiveChunkSize * 100,
+            streamChunkSize,
             (rows: ItemDataArray[], chunkStartRow: number) => {
                 for (let index = 0; index < rows.length; index++) {
                     if (!projectedFilter.filterRow(rows[index])) {
                         continue;
                     }
 
-                    matchedRows.push(chunkStartRow + index);
+                    const rowIndex = chunkStartRow + index;
+                    totalFilteredRecords += 1;
 
-                    if (length !== -1 && matchedRows.length >= length) {
+                    if (
+                        rowIndex >= start &&
+                        (length === -1 || matchedRows.length < length)
+                    ) {
+                        matchedRows.push(rowIndex);
+                    }
+
+                    if (
+                        !countFiltered &&
+                        length !== -1 &&
+                        matchedRows.length >= length
+                    ) {
                         return index + 1;
                     }
                 }
 
                 return undefined;
             },
-            start,
+            countFiltered ? 0 : start,
             filterProjectionColumns,
         );
 
@@ -436,16 +453,22 @@ class DatasetReadStat {
                 )
                 : [];
 
+        const limitReached = length !== -1 && matchedRows.length >= length;
+        const lastRow = limitReached
+            ? matchedRows[matchedRows.length - 1]
+            : streamResult.lastRow;
+
         return {
             rows: this.reorderProjectedRows(
                 projectedRows,
                 selection.requestedColumns,
                 selection.requestedColumnsInDatasetOrder,
             ),
-            lastRow: streamResult.lastRow,
+            lastRow,
             endReached:
                 streamResult.endReached &&
-                streamResult.lastRow >= this.metadata.records - 1,
+                lastRow >= this.metadata.records - 1,
+            ...(countFiltered ? { totalFilteredRecords } : {}),
         };
     }
 
@@ -456,10 +479,12 @@ class DatasetReadStat {
         filterColumns?: string[];
         filter?: Filter | BasicFilter;
         chunkSize?: number;
+        countFiltered?: boolean;
     }): Promise<{
         data: (ItemDataArray | ItemDataObject)[];
         lastRow: number;
         endReached: boolean;
+        totalFilteredRecords?: number;
     }> {
         await this.ensureMetadataLoaded();
 
@@ -481,6 +506,7 @@ class DatasetReadStat {
             type = 'array',
             filter,
             chunkSize = 10000,
+            countFiltered = false,
         } = props;
 
         try {
@@ -495,9 +521,10 @@ class DatasetReadStat {
                 ? this.readFilteredRows(
                     start,
                     length,
-                    effectiveChunkSize,
+                    countFiltered ? chunkSize : effectiveChunkSize,
                     filterClass,
                     selection,
+                    countFiltered,
                 )
                 : await this.readUnfilteredRows(
                     start,
@@ -514,10 +541,17 @@ class DatasetReadStat {
                     )
                     : readResult.rows;
 
+            const totalFilteredRecords = countFiltered
+                ? (readResult.totalFilteredRecords ?? this.metadata.records)
+                : undefined;
+
             return {
                 data,
                 lastRow: readResult.lastRow,
                 endReached: readResult.endReached,
+                ...(totalFilteredRecords !== undefined
+                    ? { totalFilteredRecords }
+                    : {}),
             };
         } catch (error) {
             throw new Error(`Failed to read dataset data: ${error}`);
