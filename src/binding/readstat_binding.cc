@@ -1286,7 +1286,7 @@ Napi::Value ReadPorStream(const Napi::CallbackInfo& info) {
     return ReadFormatStream(info, POR_FORMAT);
 }
 
-Napi::Object Init(Napi::Env env, Napi::Object exports) {
+Napi::Object InitReadStat(Napi::Env env, Napi::Object exports) {
     exports.Set("readSas7bdat", Napi::Function::New(env, ReadSas7bdat));
     exports.Set("readSas7bdatAsync", Napi::Function::New(env, ReadSas7bdatAsync));
     exports.Set("readSas7bdatStream", Napi::Function::New(env, ReadSas7bdatStream));
@@ -1309,5 +1309,3 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("getPorMetadata", Napi::Function::New(env, getPorMetadata));
     return exports;
 }
-
-NODE_API_MODULE(readstat_binding, Init)

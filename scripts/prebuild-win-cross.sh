@@ -140,10 +140,15 @@ cached_node_lib="${build_root}/node/${target_node_version}/${repo_iconv_dir}/nod
 cached_node_def="${build_root}/node/${target_node_version}/${repo_iconv_dir}/node.def"
 cached_node_delay_lib="${build_root}/node/${target_node_version}/${repo_iconv_dir}/libnode_delay.a"
 
-if [[ -z "${ICONV_INCLUDE_DIR:-}" && -z "${ICONV_LIB_PATH:-}" && -x "${iconv_source_dir}/configure" ]]; then
-    build_iconv_from_source "$iconv_source_dir" "$iconv_stage_dir" "$iconv_build_dir" "$iconv_work_source_dir"
-    export ICONV_INCLUDE_DIR="$iconv_stage_include"
-    export ICONV_LIB_PATH="$iconv_stage_lib"
+if [[ -z "${ICONV_INCLUDE_DIR:-}" && -z "${ICONV_LIB_PATH:-}" ]]; then
+    if [[ -f "${iconv_stage_lib}" && -f "${iconv_stage_include}/iconv.h" ]]; then
+        export ICONV_INCLUDE_DIR="$iconv_stage_include"
+        export ICONV_LIB_PATH="$iconv_stage_lib"
+    elif [[ -x "${iconv_source_dir}/configure" ]]; then
+        build_iconv_from_source "$iconv_source_dir" "$iconv_stage_dir" "$iconv_build_dir" "$iconv_work_source_dir"
+        export ICONV_INCLUDE_DIR="$iconv_stage_include"
+        export ICONV_LIB_PATH="$iconv_stage_lib"
+    fi
 fi
 
 if [[ -z "${ICONV_INCLUDE_DIR:-}" && -f "${repo_iconv_include}/iconv.h" ]]; then

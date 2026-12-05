@@ -4,11 +4,14 @@ const projectRoot = path.resolve(__dirname, '..');
 const binding = require('node-gyp-build')(projectRoot);
 import {
     createDatasetReader,
+    DatasetReader,
     DatasetReadStat,
     DatasetSas7BDat,
     DatasetStata,
     DatasetSpss,
+    DatasetRData,
 } from '../src/index';
+import { sampleRDataPath, sampleRdsPath, sampleRows } from './rdataTestData';
 
 test('Factory returns SAS reader for sas7bdat files', async () => {
     const filePath = path.join(__dirname, 'data', 'sample.sas7bdat');
@@ -41,6 +44,16 @@ test('Native binding exposes separate format readers', () => {
     expect(typeof binding.readPorAsync).toEqual('function');
     expect(typeof binding.readPorStream).toEqual('function');
     expect(typeof binding.getPorMetadata).toEqual('function');
+
+    expect(typeof binding.readRData).toEqual('function');
+    expect(typeof binding.readRDataAsync).toEqual('function');
+    expect(typeof binding.readRDataStream).toEqual('function');
+    expect(typeof binding.getRDataMetadata).toEqual('function');
+
+    expect(typeof binding.readRds).toEqual('function');
+    expect(typeof binding.readRdsAsync).toEqual('function');
+    expect(typeof binding.readRdsStream).toEqual('function');
+    expect(typeof binding.getRdsMetadata).toEqual('function');
 });
 
 test('Generic ReadStat reader can read sas7bdat files', async () => {
@@ -104,4 +117,52 @@ test('Factory returns SPSS reader for por files', () => {
     const data = createDatasetReader('/tmp/example.por');
 
     expect(data).toBeInstanceOf(DatasetSpss);
+});
+
+test('Factory returns DatasetRData for .RData files', async () => {
+    const data = createDatasetReader(sampleRDataPath);
+
+    expect(data).toBeInstanceOf(DatasetRData);
+    await expect(data.getMetadata()).resolves.toMatchObject({
+        records: 5,
+        name: 'sample_dataset',
+    });
+});
+
+test('Factory returns DatasetRData for .rds files', async () => {
+    const data = createDatasetReader(sampleRdsPath);
+
+    expect(data).toBeInstanceOf(DatasetRData);
+    await expect(data.getMetadata()).resolves.toMatchObject({
+        records: 5,
+        name: 'sample',
+    });
+});
+
+test('Generic DatasetReader works across ReadStat and RData files', async () => {
+    const sasPath = path.join(__dirname, 'data', 'sample.sas7bdat');
+    const genericSas = new DatasetReader(sasPath);
+    const explicitSas = new DatasetSas7BDat(sasPath);
+
+    await expect(genericSas.getMetadata()).resolves.toEqual(
+        await explicitSas.getMetadata(),
+    );
+
+    const genericRData = new DatasetReader(sampleRDataPath);
+    const explicitRData = new DatasetRData(sampleRDataPath);
+
+    await expect(genericRData.getMetadata()).resolves.toEqual(
+        await explicitRData.getMetadata(),
+    );
+
+    await expect(
+        genericRData.getData({
+            start: 0,
+            length: 5,
+        }),
+    ).resolves.toEqual({
+        data: sampleRows,
+        lastRow: 4,
+        endReached: true,
+    });
 });

@@ -9,10 +9,9 @@
   },
   "targets": [
     {
-      "target_name": "readstat_binding",
+      "target_name": "readstat_lib",
+      "type": "static_library",
       "sources": [
-        "src/binding/readstat_binding.cc",
-        "src/binding/ReadStat/src/CKHashTable.c",
         "src/binding/ReadStat/src/readstat_bits.c",
         "src/binding/ReadStat/src/readstat_convert.c",
         "src/binding/ReadStat/src/readstat_error.c",
@@ -56,16 +55,96 @@
         "src/binding/ReadStat/src/sas/readstat_xport_write.c"
       ],
       "include_dirs": [
-        "<!@(node -p \"require('node-addon-api').include\")",
         "src/binding/ReadStat/src"
       ],
+      "cflags!": ["-fno-exceptions"],
+      "defines": ["HAVE_ZLIB=1"],
+      "conditions": [
+        ["target_platform=='win32'", {
+          "include_dirs": [
+            "<(iconv_include_dir)"
+          ],
+          "cflags!": [
+            "-fno-exceptions",
+            "-pthread"
+          ],
+          "defines": [
+            "LIBICONV_STATIC"
+          ]
+        }]
+      ]
+    },
+    {
+      "target_name": "librdata_lib",
+      "type": "static_library",
+      "sources": [
+        "src/binding/librdata/src/CKHashTable.c",
+        "src/binding/librdata/src/rdata_bits.c",
+        "src/binding/librdata/src/rdata_error.c",
+        "src/binding/librdata/src/rdata_io_unistd.c",
+        "src/binding/librdata/src/rdata_parser.c",
+        "src/binding/librdata/src/rdata_read.c",
+        "src/binding/librdata/src/rdata_write.c"
+      ],
+      "include_dirs": [
+        "src/binding/librdata/src"
+      ],
+      "cflags!": ["-fno-exceptions"],
+      "conditions": [
+        ["target_platform!='win32'", {
+          "defines": [
+            "HAVE_APPLE_COMPRESSION=0",
+            "HAVE_BZIP2=1",
+            "HAVE_LZMA=1",
+            "HAVE_ZLIB=1"
+          ]
+        }],
+        ["target_platform=='win32'", {
+          "include_dirs": [
+            "<(iconv_include_dir)"
+          ],
+          "cflags!": [
+            "-fno-exceptions",
+            "-pthread"
+          ],
+          "defines": [
+            "HAVE_APPLE_COMPRESSION=0",
+            "HAVE_BZIP2=0",
+            "HAVE_LZMA=0",
+            "HAVE_ZLIB=0",
+            "LIBICONV_STATIC"
+          ]
+        }]
+      ]
+    },
+    {
+      "target_name": "dataset_binding",
+      "sources": [
+        "src/binding/addon.cc",
+        "src/binding/readstat_binding.cc",
+        "src/binding/librdata_bindings.cc"
+      ],
+      "include_dirs": [
+        "<!@(node -p \"require('node-addon-api').include\")",
+        "src/binding/ReadStat/src",
+        "src/binding/librdata/src"
+      ],
       "dependencies": [
-        "<!(node -p \"require('node-addon-api').gyp\")"
+        "<!(node -p \"require('node-addon-api').gyp\")",
+        "readstat_lib",
+        "librdata_lib"
       ],
       "cflags!": ["-fno-exceptions"],
       "cflags_cc!": ["-fno-exceptions"],
-      "defines": ["NAPI_DISABLE_CPP_EXCEPTIONS", "HAVE_ZLIB=1"],
+      "defines": ["NAPI_DISABLE_CPP_EXCEPTIONS"],
       "conditions": [
+        ["target_platform!='win32'", {
+          "libraries": [
+            "-lbz2",
+            "-llzma",
+            "-lz"
+          ]
+        }],
         ["target_platform=='win32'", {
           "sources": [
             "src/binding/win_delay_load_hook_mingw.cc"

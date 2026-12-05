@@ -1,18 +1,19 @@
 # js-stream-sas7bdat
 
-js-stream-sas7bdat is a TypeScript library for streaming and processing datasets through the ReadStat C library in Node.js.
+js-stream-sas7bdat is a TypeScript library for streaming and processing statistical datasets through the ReadStat and librdata C libraries in Node.js.
 
 It supports these formats:
 
 - SAS: `.sas7bdat`
 - Stata: `.dta`
 - SPSS: `.sav`, `.zsav`, `.por`
+- R: `.RData`, `.rds`
 
 The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 
 ## Features
 
-- Read metadata from SAS, Stata, and SPSS datasets
+- Read metadata from SAS, Stata, SPSS, RData, and RDS datasets
 - Read rows as arrays or keyed objects
 - Stream records with async iteration
 - Project selected columns
@@ -81,6 +82,8 @@ Use the explicit classes when the dataset type is known.
 
 ```ts
 import DatasetSas7BDat, {
+  DatasetRData,
+  DatasetReader,
   DatasetReadStat,
   DatasetSpss,
   DatasetStata,
@@ -89,8 +92,10 @@ import DatasetSas7BDat, {
 const sasDataset = new DatasetSas7BDat('/path/to/sample.sas7bdat');
 const stataDataset = new DatasetStata('/path/to/sample.dta');
 const spssDataset = new DatasetSpss('/path/to/sample.zsav');
+const rdataDataset = new DatasetRData('/path/to/sample.RData');
+const rdsDataset = new DatasetRData('/path/to/sample.rds');
 
-const genericDataset = new DatasetReadStat('/path/to/sample.dat', {
+const genericDataset = new DatasetReader('/path/to/sample.dat', {
   format: 'dta',
 });
 ```
@@ -193,15 +198,23 @@ console.log(uniqueValues);
 
 Creates a dataset reader by detecting the file format from the extension.
 
-### `new DatasetReadStat(filePath, options?)`
+### `new DatasetReader(filePath, options?)`
 
-Creates the generic ReadStat-backed reader.
+Creates the generic dataset reader supporting both ReadStat and RData/RDS formats.
 
 Options:
 
 - `encoding?: BufferEncoding` default `utf8`
 - `checkExists?: boolean` default `false`
-- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`
+- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por' | 'rdata' | 'rds'`
+
+### `new DatasetReadStat(filePath, options?)`
+
+Creates the ReadStat-backed reader (`'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`).
+
+### `new DatasetRData(filePath, options?)`
+
+Creates the librdata-backed reader (`'rdata' | 'rds'`).
 
 ### `getMetadata(forceReload?)`
 
