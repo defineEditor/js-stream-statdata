@@ -1,6 +1,6 @@
 {
     "name": "js-stream-statdata",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "description": "Stream SAS7BDAT, Stata, SPSS, RData, and RDS files using ReadStat and librdata C libraries",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
