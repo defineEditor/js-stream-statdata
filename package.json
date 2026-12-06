@@ -1,29 +1,56 @@
 {
-    "name": "js-stream-sas7bdat",
-    "version": "0.3.0",
-    "description": "Stream SAS7BDAT, Stata, and SPSS files using ReadStat C library",
+    "name": "js-stream-statdata",
+    "version": "0.3.1",
+    "description": "Stream SAS7BDAT, Stata, SPSS, RData, and RDS files using ReadStat and librdata C libraries",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "files": [
         "/dist",
         "binding.gyp",
-        "/src/binding",
+        "/scripts/gyp.mjs",
+        "/src/binding/addon.cc",
+        "/src/binding/readstat_binding.cc",
+        "/src/binding/librdata_bindings.cc",
+        "/src/binding/win_delay_load_hook_mingw.cc",
+        "/src/binding/ReadStat",
+        "/src/binding/librdata",
         "prebuilds"
     ],
     "scripts": {
         "test": "jest",
         "build": "rm -rf dist && tsc",
+        "build:native": "node-gyp rebuild",
         "install": "node-gyp-build",
-        "prebuild-win": "prebuildify --platform win32 --arch x64 && prebuildify --platform win32 --arch ia32",
-        "prebuild-mac": "prebuildify --platform darwin --arch x64 && prebuildify --platform darwin --arch arm64",
-        "prebuild-linux": "prebuildify --platform linux --arch x64 && prebuildify --platform linux --arch arm64",
-        "prebuild": "npm run prebuild-win && npm run prebuild-mac && npm run prebuild-linux",
+        "prebuild-win": "prebuildify --name node.napi --platform win32 --arch x64 && prebuildify --name node.napi --platform win32 --arch ia32",
+        "prebuild-win-arm64": "prebuildify --name node.napi.armv8 --platform win32 --arch arm64",
+        "prebuild-win-cross-x64": "bash scripts/prebuild-win-cross.sh x64",
+        "prebuild-win-cross-ia32": "bash scripts/prebuild-win-cross.sh ia32",
+        "prebuild-win-cross": "npm run prebuild-win-cross-x64 && npm run prebuild-win-cross-ia32",
+        "build-win-cross-x64": "npm run build && npm run prebuild-win-cross-x64",
+        "build-win-cross-ia32": "npm run build && npm run prebuild-win-cross-ia32",
+        "build-win-cross": "npm run build && npm run prebuild-win-cross",
+        "prebuild-mac": "prebuildify --name node.napi --platform darwin --arch x64 --strip && prebuildify --name node.napi.armv8 --platform darwin --arch arm64 --strip",
+        "prebuild-linux-x64": "prebuildify --name node.napi --platform linux --arch x64 --strip",
+        "prebuild-linux-arm64": "prebuildify --name node.napi.armv8 --platform linux --arch arm64 --strip",
+        "prebuild-linux": "npm run prebuild-linux-x64 && npm run prebuild-linux-arm64",
+        "prebuild-from-linux": "rm -rf prebuilds && npm run prebuild-linux && npm run prebuild-win-cross",
+        "build-from-linux": "npm run build && npm run prebuild-from-linux",
+        "prebuild-all": "npm run prebuild-win && npm run prebuild-mac && npm run prebuild-linux",
         "release": "npm run lint && npm run test && npm run build && npm publish",
         "lint": "eslint . --ignore-pattern 'dist'"
     },
     "keywords": [
         "readstat",
-        "sas7bdat"
+        "sas7bdat",
+        "stata",
+        "spss",
+        "librdata",
+        "rdata",
+        "rds",
+        "zsav",
+        "sav",
+        "por",
+        "dta"
     ],
     "prettier": {
         "tabWidth": 4,
@@ -45,27 +72,27 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/defineEditor/js-stream-sas7bdat.git"
+        "url": "https://github.com/defineEditor/js-stream-statdata.git"
     },
     "author": "Dmitry Kolosov",
     "license": "MIT",
     "devDependencies": {
         "@types/jest": "^30.0.0",
-        "@types/node": "^25.0.9",
+        "@types/node": "^25.9.12",
         "@typescript-eslint/eslint-plugin": "^8.22.0",
         "@typescript-eslint/parser": "^8.22.0",
-        "eslint": "^9.39.2",
-        "eslint-config-prettier": "^10.1.8",
+        "eslint": "^9.39.5",
+        "eslint-config-prettier": "^10.1.9",
         "husky": "^9.1.7",
-        "node-gyp": "^12.1.0",
+        "node-gyp": "^12.4.0",
         "prebuildify": "^6.0.1",
-        "ts-jest": "^29.4.6",
+        "ts-jest": "^29.4.15",
         "typescript": "^5.9.3",
-        "typescript-eslint": "^8.53.1"
+        "typescript-eslint": "^8.74.0"
     },
     "dependencies": {
-        "js-array-filter": "^0.2.0",
-        "node-addon-api": "^8.5.0",
+        "js-array-filter": "^0.2.3",
+        "node-addon-api": "^8.9.2",
         "node-gyp-build": "^4.8.4"
     },
     "husky": {

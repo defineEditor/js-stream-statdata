@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0]
+* Renaming package to js-stream-statdata
+* Adding R data formats (rdata, rds) using librdata C Library
+* Improving cross-platform compilation from linux
+* Updating dependencies
+
 ## [0.3.0]
 * Added support for additional ReadStat file formats: SPSS and Stata
 

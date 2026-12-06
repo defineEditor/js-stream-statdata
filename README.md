@@ -1,18 +1,19 @@
-# js-stream-sas7bdat
+# js-stream-statdata
 
-js-stream-sas7bdat is a TypeScript library for streaming and processing datasets through the ReadStat C library in Node.js.
+js-stream-statdata is a TypeScript library for streaming and processing statistical datasets through the ReadStat and librdata C libraries in Node.js.
 
 It supports these formats:
 
 - SAS: `.sas7bdat`
 - Stata: `.dta`
 - SPSS: `.sav`, `.zsav`, `.por`
+- R: `.RData`, `.rds`
 
 The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 
 ## Features
 
-- Read metadata from SAS, Stata, and SPSS datasets
+- Read metadata from SAS, Stata, SPSS, RData, and RDS datasets
 - Read rows as arrays or keyed objects
 - Stream records with async iteration
 - Project selected columns
@@ -23,7 +24,7 @@ The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 ## Installation
 
 ```sh
-npm install js-stream-sas7bdat
+npm install js-stream-statdata
 ```
 
 ## Building Node extension
@@ -35,6 +36,32 @@ npm run build
 
 On Windows, `libiconv` must be provided separately. Place `iconv.h` in `src/binding/libiconv/include` and `libiconv.lib` in `src/binding/libiconv/x32` (ia32) and `src/binding/libiconv/x64` (x64).
 
+To cross-compile Windows binaries from Linux, use a MinGW-w64 toolchain. If `src/binding/libiconv-for-Windows/libiconv` is present, the helper script will build GNU libiconv from source with MinGW and stage it under `.cross-cache/win-cross/libiconv/...`, which avoids MSVC-specific static library issues such as unresolved `__security_cookie`.
+
+The helper also downloads the matching Windows `node.lib` automatically from `nodejs.org/dist` into `.cross-cache/win-cross/node/...` and converts it into a MinGW delay-load import library (`libnode_delay.a`). Combined with `src/binding/win_delay_load_hook_mingw.cc`, this resolves Node-API and zlib imports against the running host executable (`node.exe`, `electron.exe`, or a packaged Electron app) rather than hard-linking `node.exe`. You can still override the input import library by setting `NODE_LIB_PATH` explicitly.
+
+The cross-build flags statically link the MinGW `libgcc` and `libstdc++` runtimes so the `.node` file does not require shipping `libgcc_s_seh-1.dll` or `libstdc++-6.dll` alongside it.
+
+Example:
+
+```sh
+npm run prebuild-win-cross-x64
+```
+
+For 32-bit Windows builds:
+
+```sh
+npm run prebuild-win-cross-ia32
+```
+
+The helper scripts expect the matching MinGW compiler triplets (`x86_64-w64-mingw32-*` for x64 and `i686-w64-mingw32-*` for ia32) to be installed and available on `PATH`. If you want to target a different Node version than the one currently running the build, set `PREBUILD_NODE_VERSION`, for example `PREBUILD_NODE_VERSION=22.22.0 npm run prebuild-win-cross-x64`.
+
+`npm run build` still only compiles the TypeScript layer into `dist/`. If you want one command that does both the TypeScript build and the Windows cross-prebuild step, use `npm run build-win-cross-x64`, `npm run build-win-cross-ia32`, or `npm run build-win-cross`.
+
+To clean `prebuilds/` and rebuild all stripped binaries supported from a Linux x64 host (`linux-x64`, `win32-x64`, and `win32-ia32`), run `npm run prebuild-from-linux-x64` (or `npm run build-from-linux-x64` to also compile TypeScript into `dist/`).
+
+The project includes prebuild binaries which were tested for Linux x64 and Windows x64.
+
 ## Usage
 
 ### Generic Reader
@@ -42,7 +69,7 @@ On Windows, `libiconv` must be provided separately. Place `iconv.h` in `src/bind
 Use `createDatasetReader` when you want the library to select the correct reader from the file extension.
 
 ```ts
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sav');
 const metadata = await dataset.getMetadata();
@@ -55,16 +82,20 @@ Use the explicit classes when the dataset type is known.
 
 ```ts
 import DatasetSas7BDat, {
+  DatasetRData,
+  DatasetReader,
   DatasetReadStat,
   DatasetSpss,
   DatasetStata,
-} from 'js-stream-sas7bdat';
+} from 'js-stream-statdata';
 
 const sasDataset = new DatasetSas7BDat('/path/to/sample.sas7bdat');
 const stataDataset = new DatasetStata('/path/to/sample.dta');
 const spssDataset = new DatasetSpss('/path/to/sample.zsav');
+const rdataDataset = new DatasetRData('/path/to/sample.RData');
+const rdsDataset = new DatasetRData('/path/to/sample.rds');
 
-const genericDataset = new DatasetReadStat('/path/to/sample.dat', {
+const genericDataset = new DatasetReader('/path/to/sample.dat', {
   format: 'dta',
 });
 ```
@@ -121,7 +152,7 @@ Filtering is supported by `getData()` through the `js-array-filter` package.
 
 ```ts
 import Filter from 'js-array-filter';
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sas7bdat');
 const metadata = await dataset.getMetadata();
@@ -167,15 +198,23 @@ console.log(uniqueValues);
 
 Creates a dataset reader by detecting the file format from the extension.
 
-### `new DatasetReadStat(filePath, options?)`
+### `new DatasetReader(filePath, options?)`
 
-Creates the generic ReadStat-backed reader.
+Creates the generic dataset reader supporting both ReadStat and RData/RDS formats.
 
 Options:
 
 - `encoding?: BufferEncoding` default `utf8`
 - `checkExists?: boolean` default `false`
-- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`
+- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por' | 'rdata' | 'rds'`
+
+### `new DatasetReadStat(filePath, options?)`
+
+Creates the ReadStat-backed reader (`'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`).
+
+### `new DatasetRData(filePath, options?)`
+
+Creates the librdata-backed reader (`'rdata' | 'rds'`).
 
 ### `getMetadata(forceReload?)`
 
@@ -191,8 +230,18 @@ Parameters:
 - `filterColumns?: string[]`
 - `filter?: Filter | BasicFilter`
 - `chunkSize?: number`
+- `countFiltered?: boolean` count matching records across the entire dataset without loading values beyond `length`
 
-Returns a promise resolving to an object with `data`, `lastRow`, and `endReached`.
+Returns a promise resolving to an object with `data`, `lastRow`, `endReached`, and (when `countFiltered` is `true`) `totalFilteredRecords`.
+
+### `countFilteredRecords(props?)`
+
+Parameters:
+
+- `filter?: Filter | BasicFilter`
+- `chunkSize?: number`
+
+Returns total number of filtered records as `Promise<{ totalFilteredRecords: number }>`.
 
 ### `readRecords(props?)`
 
