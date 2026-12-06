@@ -92,12 +92,25 @@
       ],
       "cflags!": ["-fno-exceptions"],
       "conditions": [
-        ["target_platform!='win32'", {
+        ["target_platform=='darwin'", {
+          "defines": [
+            "HAVE_APPLE_COMPRESSION=1",
+            "HAVE_BZIP2=1",
+            "HAVE_LZMA=0",
+            "HAVE_ZLIB=1"
+          ]
+        }],
+        ["target_platform!='win32' and target_platform!='darwin'", {
           "defines": [
             "HAVE_APPLE_COMPRESSION=0",
             "HAVE_BZIP2=1",
             "HAVE_LZMA=1",
             "HAVE_ZLIB=1"
+          ]
+        }],
+        ["OS=='win'", {
+          "include_dirs": [
+            "src/binding/msvc-compat"
           ]
         }],
         ["target_platform=='win32'", {
@@ -139,7 +152,7 @@
       "cflags_cc!": ["-fno-exceptions"],
       "defines": ["NAPI_DISABLE_CPP_EXCEPTIONS"],
       "conditions": [
-        ["target_platform!='win32'", {
+        ["target_platform!='win32' and target_platform!='darwin'", {
           "libraries": [
             "-lbz2",
             "-llzma",
@@ -225,7 +238,10 @@
         ["target_platform=='darwin'", {
           "link_settings": {
             "libraries": [
-              "-liconv"
+              "-lbz2",
+              "-lcompression",
+              "-liconv",
+              "-lz"
             ]
           },
           "xcode_settings": {
