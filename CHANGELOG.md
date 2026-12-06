@@ -1,6 +1,8 @@
 # Changelog
 
-## [0.3.1]
+## [0.4.0]
+* Renaming package to js-stream-statdata
+* Adding R data formats (rdata, rds) using librdata C Library
 * Improving cross-platform compilation from linux
 * Updating dependencies
 

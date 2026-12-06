@@ -1,4 +1,4 @@
-import DatasetSas7BDat from '../src/index';
+import DatasetSas7BDat, { DatasetStata } from '../src/index';
 import path from 'path';
 
 test('Get unique values of variables', async () => {
@@ -98,4 +98,86 @@ test('Read projected object records across multiple buffers', async () => {
         { Weight: 98, Name: 'Barbara' },
         { Weight: 102.5, Name: 'Carol' },
     ]);
+});
+
+test('Get unlimited unique values with counts including nulls across chunks', async () => {
+    const filePath = path.join(__dirname, 'data', 'sample.dta');
+    const data = new DatasetStata(filePath);
+    const values = await data.getUniqueValues({
+        columns: ['mylabl', 'mydate'],
+        limit: 0,
+        bufferLength: 2,
+        addCount: true,
+        sort: false,
+    });
+
+    expect(values).toEqual({
+        mylabl: {
+            values: [1, 2],
+            counts: {
+                '1': 3,
+                '2': 2,
+            },
+        },
+        mydate: {
+            values: [21310, -29093, 0, -137696, null],
+            counts: {
+                '21310': 1,
+                '-29093': 1,
+                '0': 1,
+                '-137696': 1,
+                null: 1,
+            },
+        },
+    });
+});
+
+test('Convert unprojected and reordered projected rows to objects', async () => {
+    const filePath = path.join(__dirname, 'data', 'sample.dta');
+    const data = new DatasetStata(filePath);
+
+    const unprojected = await data.getData({
+        start: 0,
+        length: 2,
+        type: 'object',
+    });
+    expect(unprojected).toEqual({
+        data: [
+            {
+                mychar: 'a',
+                mynum: 1.1,
+                mydate: 21310,
+                dtime: 1841220610000,
+                mylabl: 1,
+                myord: 1,
+                mytime: 36610000,
+            },
+            {
+                mychar: 'b',
+                mynum: 1.2,
+                mydate: -29093,
+                dtime: -2513598590000,
+                mylabl: 2,
+                myord: 2,
+                mytime: 83410000,
+            },
+        ],
+        lastRow: 1,
+        endReached: false,
+    });
+
+    const reordered = await data.getData({
+        start: 1,
+        length: 2,
+        type: 'object',
+        filterColumns: ['myord', 'mychar'],
+    });
+    expect(reordered).toEqual({
+        data: [
+            { myord: 2, mychar: 'b' },
+            { myord: 3, mychar: 'c' },
+        ],
+        lastRow: 2,
+        endReached: false,
+    });
 });

@@ -41,6 +41,7 @@ export interface Sas7BDatColumn {
 }
 
 export type ReadStatColumn = Sas7BDatColumn;
+export type DatasetColumnMetadata = ReadStatColumn;
 
 // Type of SAS7BDAT metadata from ReadStat;
 export interface Sas7BDatMetadata {
@@ -64,6 +65,7 @@ export interface Sas7BDatMetadata {
 }
 
 export type ReadStatMetadata = Sas7BDatMetadata;
+export type DatasetFileMetadata = ReadStatMetadata;
 
 // Definition for Variable in the Dataset
 export interface ItemDescription {

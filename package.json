@@ -1,23 +1,28 @@
 {
-    "name": "js-stream-sas7bdat",
+    "name": "js-stream-statdata",
     "version": "0.3.1",
-    "description": "Stream SAS7BDAT, Stata, and SPSS files using ReadStat C library",
+    "description": "Stream SAS7BDAT, Stata, SPSS, RData, and RDS files using ReadStat and librdata C libraries",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "files": [
         "/dist",
         "binding.gyp",
         "/scripts/gyp.mjs",
+        "/src/binding/addon.cc",
         "/src/binding/readstat_binding.cc",
+        "/src/binding/librdata_bindings.cc",
         "/src/binding/win_delay_load_hook_mingw.cc",
         "/src/binding/ReadStat",
+        "/src/binding/librdata",
         "prebuilds"
     ],
     "scripts": {
         "test": "jest",
         "build": "rm -rf dist && tsc",
+        "build:native": "node-gyp rebuild",
         "install": "node-gyp-build",
         "prebuild-win": "prebuildify --name node.napi --platform win32 --arch x64 && prebuildify --name node.napi --platform win32 --arch ia32",
+        "prebuild-win-arm64": "prebuildify --name node.napi.armv8 --platform win32 --arch arm64",
         "prebuild-win-cross-x64": "bash scripts/prebuild-win-cross.sh x64",
         "prebuild-win-cross-ia32": "bash scripts/prebuild-win-cross.sh ia32",
         "prebuild-win-cross": "npm run prebuild-win-cross-x64 && npm run prebuild-win-cross-ia32",
@@ -36,7 +41,16 @@
     },
     "keywords": [
         "readstat",
-        "sas7bdat"
+        "sas7bdat",
+        "stata",
+        "spss",
+        "librdata",
+        "rdata",
+        "rds",
+        "zsav",
+        "sav",
+        "por",
+        "dta"
     ],
     "prettier": {
         "tabWidth": 4,
@@ -58,7 +72,7 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/defineEditor/js-stream-sas7bdat.git"
+        "url": "https://github.com/defineEditor/js-stream-statdata.git"
     },
     "author": "Dmitry Kolosov",
     "license": "MIT",

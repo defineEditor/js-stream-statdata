@@ -1,18 +1,19 @@
-# js-stream-sas7bdat
+# js-stream-statdata
 
-js-stream-sas7bdat is a TypeScript library for streaming and processing datasets through the ReadStat C library in Node.js.
+js-stream-statdata is a TypeScript library for streaming and processing statistical datasets through the ReadStat and librdata C libraries in Node.js.
 
 It supports these formats:
 
 - SAS: `.sas7bdat`
 - Stata: `.dta`
 - SPSS: `.sav`, `.zsav`, `.por`
+- R: `.RData`, `.rds`
 
 The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 
 ## Features
 
-- Read metadata from SAS, Stata, and SPSS datasets
+- Read metadata from SAS, Stata, SPSS, RData, and RDS datasets
 - Read rows as arrays or keyed objects
 - Stream records with async iteration
 - Project selected columns
@@ -23,7 +24,7 @@ The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 ## Installation
 
 ```sh
-npm install js-stream-sas7bdat
+npm install js-stream-statdata
 ```
 
 ## Building Node extension
@@ -68,7 +69,7 @@ The project includes prebuild binaries which were tested for Linux x64 and Windo
 Use `createDatasetReader` when you want the library to select the correct reader from the file extension.
 
 ```ts
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sav');
 const metadata = await dataset.getMetadata();
@@ -81,16 +82,20 @@ Use the explicit classes when the dataset type is known.
 
 ```ts
 import DatasetSas7BDat, {
+  DatasetRData,
+  DatasetReader,
   DatasetReadStat,
   DatasetSpss,
   DatasetStata,
-} from 'js-stream-sas7bdat';
+} from 'js-stream-statdata';
 
 const sasDataset = new DatasetSas7BDat('/path/to/sample.sas7bdat');
 const stataDataset = new DatasetStata('/path/to/sample.dta');
 const spssDataset = new DatasetSpss('/path/to/sample.zsav');
+const rdataDataset = new DatasetRData('/path/to/sample.RData');
+const rdsDataset = new DatasetRData('/path/to/sample.rds');
 
-const genericDataset = new DatasetReadStat('/path/to/sample.dat', {
+const genericDataset = new DatasetReader('/path/to/sample.dat', {
   format: 'dta',
 });
 ```
@@ -147,7 +152,7 @@ Filtering is supported by `getData()` through the `js-array-filter` package.
 
 ```ts
 import Filter from 'js-array-filter';
-import { createDatasetReader } from 'js-stream-sas7bdat';
+import { createDatasetReader } from 'js-stream-statdata';
 
 const dataset = createDatasetReader('/path/to/sample.sas7bdat');
 const metadata = await dataset.getMetadata();
@@ -193,15 +198,23 @@ console.log(uniqueValues);
 
 Creates a dataset reader by detecting the file format from the extension.
 
-### `new DatasetReadStat(filePath, options?)`
+### `new DatasetReader(filePath, options?)`
 
-Creates the generic ReadStat-backed reader.
+Creates the generic dataset reader supporting both ReadStat and RData/RDS formats.
 
 Options:
 
 - `encoding?: BufferEncoding` default `utf8`
 - `checkExists?: boolean` default `false`
-- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`
+- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por' | 'rdata' | 'rds'`
+
+### `new DatasetReadStat(filePath, options?)`
+
+Creates the ReadStat-backed reader (`'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`).
+
+### `new DatasetRData(filePath, options?)`
+
+Creates the librdata-backed reader (`'rdata' | 'rds'`).
 
 ### `getMetadata(forceReload?)`
 
@@ -217,8 +230,18 @@ Parameters:
 - `filterColumns?: string[]`
 - `filter?: Filter | BasicFilter`
 - `chunkSize?: number`
+- `countFiltered?: boolean` count matching records across the entire dataset without loading values beyond `length`
 
-Returns a promise resolving to an object with `data`, `lastRow`, and `endReached`.
+Returns a promise resolving to an object with `data`, `lastRow`, `endReached`, and (when `countFiltered` is `true`) `totalFilteredRecords`.
+
+### `countFilteredRecords(props?)`
+
+Parameters:
+
+- `filter?: Filter | BasicFilter`
+- `chunkSize?: number`
+
+Returns total number of filtered records as `Promise<{ totalFilteredRecords: number }>`.
 
 ### `readRecords(props?)`
 

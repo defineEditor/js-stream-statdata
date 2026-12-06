@@ -1,14 +1,21 @@
-import DatasetReadStat from './class/datasetReadStat';
+import DatasetReader, { DatasetReaderOptions } from './class/datasetReader';
+import DatasetReadStat, { DatasetReadStatOptions } from './class/datasetReadStat';
 import DatasetSas7BDat from './class/datasetSas7BDat';
 import DatasetStata from './class/datasetStata';
 import DatasetSpss from './class/datasetSpss';
-import { detectReadStatBindingFormat } from './class/readStatBindings';
+import DatasetRData, { DatasetRDataOptions } from './class/datasetRData';
+import {
+    DatasetBindingFormat,
+    detectDatasetBindingFormat,
+    RDataBindingFormat,
+    ReadStatBindingFormat,
+} from './class/datasetBindings';
 
 export function createDatasetReader(
     filePath: string,
-    options?: ConstructorParameters<typeof DatasetReadStat>[1],
-): DatasetReadStat {
-    const format = options?.format ?? detectReadStatBindingFormat(filePath);
+    options?: DatasetReaderOptions,
+): DatasetReader {
+    const format = options?.format ?? detectDatasetBindingFormat(filePath);
 
     if (format === 'sas7bdat') {
         return new DatasetSas7BDat(filePath, options);
@@ -16,9 +23,27 @@ export function createDatasetReader(
     if (format === 'dta') {
         return new DatasetStata(filePath, options);
     }
+    if (format === 'rdata' || format === 'rds') {
+        return new DatasetRData(filePath, { ...options, format });
+    }
 
     return new DatasetSpss(filePath, options);
 }
 
 export default DatasetSas7BDat;
-export { DatasetReadStat, DatasetSas7BDat, DatasetStata, DatasetSpss };
+export {
+    DatasetReader,
+    DatasetReadStat,
+    DatasetSas7BDat,
+    DatasetStata,
+    DatasetSpss,
+    DatasetRData,
+};
+export type {
+    DatasetBindingFormat,
+    ReadStatBindingFormat,
+    RDataBindingFormat,
+    DatasetReaderOptions,
+    DatasetReadStatOptions,
+    DatasetRDataOptions,
+};
