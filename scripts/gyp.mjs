@@ -8,7 +8,9 @@ const win32LibPath = fs.existsSync('src/binding/libiconv/win32/libiconv.lib')
     : 'src/binding/libiconv/x32/libiconv.lib';
 const defaultNodeLibPath = targetArch === 'ia32'
     ? 'src/binding/node-lib/win32/node.lib'
-    : 'src/binding/node-lib/x64/node.lib';
+    : targetArch === 'x64'
+      ? 'src/binding/node-lib/x64/node.lib'
+      : '';
 
 const values = {
     'target-platform': process.env.npm_config_platform || process.platform,

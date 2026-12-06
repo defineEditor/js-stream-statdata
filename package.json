@@ -12,6 +12,7 @@
         "/src/binding/readstat_binding.cc",
         "/src/binding/librdata_bindings.cc",
         "/src/binding/win_delay_load_hook_mingw.cc",
+        "/src/binding/msvc-compat",
         "/src/binding/ReadStat",
         "/src/binding/librdata",
         "prebuilds"

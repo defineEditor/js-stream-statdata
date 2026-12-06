@@ -108,6 +108,11 @@
             "HAVE_ZLIB=1"
           ]
         }],
+        ["OS=='win'", {
+          "include_dirs": [
+            "src/binding/msvc-compat"
+          ]
+        }],
         ["target_platform=='win32'", {
           "include_dirs": [
             "<(iconv_include_dir)"
