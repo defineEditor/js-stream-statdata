@@ -1,4 +1,7 @@
-import DatasetReader, { DatasetReaderOptions } from './class/datasetReader';
+import DatasetReader, {
+    DatasetFormat,
+    DatasetReaderOptions,
+} from './class/datasetReader';
 import DatasetReadStat, { DatasetReadStatOptions } from './class/datasetReadStat';
 import DatasetSas7BDat from './class/datasetSas7BDat';
 import DatasetXpt from './class/datasetXpt';
@@ -46,6 +49,7 @@ export {
 };
 export type {
     DatasetBindingFormat,
+    DatasetFormat,
     ReadStatBindingFormat,
     RDataBindingFormat,
     DatasetReaderOptions,

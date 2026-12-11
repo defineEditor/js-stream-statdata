@@ -1,3 +1,5 @@
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 const projectRoot = path.resolve(__dirname, '..');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -215,4 +217,99 @@ test('Generic DatasetReader works across ReadStat and RData files', async () => 
         lastRow: 4,
         endReached: true,
     });
+});
+
+test('getFormat distinguishes XPT (v5/v8) and DTA versions and returns binding formats for other readers', () => {
+    const v5Path = path.join(__dirname, 'data', 'sample_v5.xpt');
+    const v8Path = path.join(__dirname, 'data', 'sample_v8.xpt');
+    const dtaPath = path.join(__dirname, 'data', 'sample.dta');
+
+    expect(new DatasetXpt(v5Path).getFormat()).toEqual('xpt-v5');
+    expect(new DatasetReadStat(v5Path).getFormat()).toEqual('xpt-v5');
+    expect(new DatasetReader(v5Path).getFormat()).toEqual('xpt-v5');
+    expect(createDatasetReader(v5Path).getFormat()).toEqual('xpt-v5');
+
+    expect(new DatasetXpt(v8Path).getFormat()).toEqual('xpt-v8');
+    expect(new DatasetReadStat(v8Path).getFormat()).toEqual('xpt-v8');
+    expect(new DatasetReader(v8Path).getFormat()).toEqual('xpt-v8');
+    expect(createDatasetReader(v8Path).getFormat()).toEqual('xpt-v8');
+
+    expect(new DatasetStata(dtaPath).getFormat()).toEqual('dta-117');
+    expect(new DatasetReadStat(dtaPath).getFormat()).toEqual('dta-117');
+    expect(new DatasetReader(dtaPath).getFormat()).toEqual('dta-117');
+    expect(createDatasetReader(dtaPath).getFormat()).toEqual('dta-117');
+
+    const tempDta104 = path.join(os.tmpdir(), `sample-104-${Date.now()}.dta`);
+    fs.writeFileSync(
+        tempDta104,
+        Buffer.from([104, 1, 1, 0, 0, 0, 0, 0, 0, 0]),
+    );
+    try {
+        expect(new DatasetStata(tempDta104).getFormat()).toEqual('dta-104');
+    } finally {
+        fs.unlinkSync(tempDta104);
+    }
+
+    const tempDta110 = path.join(os.tmpdir(), `sample-110-${Date.now()}.dta`);
+    fs.writeFileSync(
+        tempDta110,
+        Buffer.from([110, 2, 1, 0, 0, 0, 0, 0, 0, 0]),
+    );
+    try {
+        expect(new DatasetStata(tempDta110).getFormat()).toEqual('dta-110');
+    } finally {
+        fs.unlinkSync(tempDta110);
+    }
+
+    const tempDta118 = path.join(os.tmpdir(), `sample-118-${Date.now()}.dta`);
+    fs.writeFileSync(
+        tempDta118,
+        '<stata_dta><header><release>118</release><byteorder>LSF</byteorder>',
+        'ascii',
+    );
+    try {
+        expect(new DatasetStata(tempDta118).getFormat()).toEqual('dta-118');
+    } finally {
+        fs.unlinkSync(tempDta118);
+    }
+
+    const tempInvalidDta = path.join(
+        os.tmpdir(),
+        `invalid-header-${Date.now()}.dta`,
+    );
+    fs.writeFileSync(tempInvalidDta, 'NOT A VALID DTA HEADER', 'ascii');
+    try {
+        expect(new DatasetStata(tempInvalidDta).getFormat()).toEqual('dta');
+    } finally {
+        fs.unlinkSync(tempInvalidDta);
+    }
+
+    expect(new DatasetXpt('/tmp/nonexistent-example.xpt').getFormat()).toEqual(
+        'xpt',
+    );
+
+    const tempInvalidXpt = path.join(
+        os.tmpdir(),
+        `invalid-header-${Date.now()}.xpt`,
+    );
+    fs.writeFileSync(tempInvalidXpt, 'NOT A VALID XPT HEADER', 'ascii');
+    try {
+        expect(new DatasetXpt(tempInvalidXpt).getFormat()).toEqual('xpt');
+    } finally {
+        fs.unlinkSync(tempInvalidXpt);
+    }
+
+    expect(
+        createDatasetReader(
+            path.join(__dirname, 'data', 'sample.sas7bdat'),
+        ).getFormat(),
+    ).toEqual('sas7bdat');
+    expect(createDatasetReader('/tmp/example.dta').getFormat()).toEqual('dta');
+    expect(createDatasetReader('/tmp/example.sav').getFormat()).toEqual('sav');
+    expect(createDatasetReader('/tmp/example.zsav').getFormat()).toEqual(
+        'zsav',
+    );
+    expect(createDatasetReader('/tmp/example.por').getFormat()).toEqual('por');
+    expect(createDatasetReader(sampleRDataPath).getFormat()).toEqual('rdata');
+    expect(createDatasetReader(sampleRdsPath).getFormat()).toEqual('rds');
 });
