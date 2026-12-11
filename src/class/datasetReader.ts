@@ -31,6 +31,12 @@ type ColumnSelection = {
     isProjectedRead: boolean;
 };
 
+export type DatasetFormat =
+    | DatasetBindingFormat
+    | 'xpt-v5'
+    | 'xpt-v8'
+    | `dta-${number}`;
+
 export type DatasetReaderOptions = {
     encoding?: BufferEncoding;
     checkExists?: boolean;
@@ -47,6 +53,7 @@ class DatasetReader {
     protected readonly binding: DatasetBindingAdapter;
     private metadataLoaded: boolean;
     private encoding: BufferEncoding;
+    private detectedFormat?: DatasetFormat;
 
     constructor(filePath: string, options?: DatasetReaderOptions) {
         this.filePath = filePath;
@@ -92,6 +99,89 @@ class DatasetReader {
         } else {
             this.stats = fs.statSync(this.filePath);
         }
+    }
+
+    private readFileHeader(maxBytes: number): Buffer | null {
+        let fd: number | undefined;
+        try {
+            fd = fs.openSync(this.filePath, 'r');
+            const buffer = Buffer.alloc(maxBytes);
+            const bytesRead = fs.readSync(fd, buffer, 0, maxBytes, 0);
+            return buffer.subarray(0, bytesRead);
+        } catch {
+            return null;
+        } finally {
+            if (fd !== undefined) {
+                fs.closeSync(fd);
+            }
+        }
+    }
+
+    private detectXptFormat(): 'xpt' | 'xpt-v5' | 'xpt-v8' {
+        const buffer = this.readFileHeader(80);
+        if (buffer === null) {
+            return 'xpt';
+        }
+        const header = buffer.toString('ascii');
+        const match = header.match(
+            /^HEADER RECORD\*{7}(LIBRARY|LIBV8)\s+HEADER RECORD!{7}/,
+        );
+        if (!match) {
+            return 'xpt';
+        }
+        return match[1] === 'LIBV8' ? 'xpt-v8' : 'xpt-v5';
+    }
+
+    private detectDtaFormat(): 'dta' | `dta-${number}` {
+        const header = this.readFileHeader(64);
+        if (header === null || header.length < 10) {
+            return 'dta';
+        }
+        if (header.toString('ascii', 0, 4) === '<sta') {
+            const match = header
+                .toString('ascii')
+                .match(/^<stata_dta><header><release>(\d{3})<\/release>/);
+            if (!match) {
+                return 'dta';
+            }
+            const version = Number(match[1]);
+            return version >= 117 && version <= 119 ? `dta-${version}` : 'dta';
+        }
+        const dsFormat = header[0];
+        const byteOrder = header[1];
+        if (
+            dsFormat >= 104 &&
+            dsFormat <= 115 &&
+            (byteOrder === 1 || byteOrder === 2)
+        ) {
+            return `dta-${dsFormat}`;
+        }
+        return 'dta';
+    }
+
+    /**
+     * Returns the dataset format used by this reader instance, distinguishing XPT (v5/v8) and DTA versions.
+     */
+    getFormat(): DatasetFormat {
+        if (this.detectedFormat !== undefined) {
+            return this.detectedFormat;
+        }
+        if (this.format === 'xpt') {
+            const format = this.detectXptFormat();
+            if (format !== 'xpt') {
+                this.detectedFormat = format;
+            }
+            return format;
+        }
+        if (this.format === 'dta') {
+            const format = this.detectDtaFormat();
+            if (format !== 'dta') {
+                this.detectedFormat = format;
+            }
+            return format;
+        }
+        this.detectedFormat = this.format;
+        return this.detectedFormat;
     }
 
     private formatTimestamp(timestamp?: number): string {

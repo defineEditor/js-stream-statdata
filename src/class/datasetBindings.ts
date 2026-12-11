@@ -6,6 +6,7 @@ import {
 
 export type ReadStatBindingFormat =
     | 'sas7bdat'
+    | 'xpt'
     | 'dta'
     | 'sav'
     | 'zsav'
@@ -69,6 +70,13 @@ const DATASET_BINDINGS: Record<DatasetBindingFormat, DatasetBindingAdapter> = {
         readStream: binding.readSas7bdatStream,
         getMetadata: binding.getSAS7BDATMetadata,
     },
+    xpt: {
+        format: 'xpt',
+        read: binding.readXpt,
+        readAsync: binding.readXptAsync,
+        readStream: binding.readXptStream,
+        getMetadata: binding.getXptMetadata,
+    },
     dta: {
         format: 'dta',
         read: binding.readDta,
@@ -128,6 +136,7 @@ export function getReadStatBinding(
 ): ReadStatBindingAdapter {
     if (
         format !== 'sas7bdat' &&
+        format !== 'xpt' &&
         format !== 'dta' &&
         format !== 'sav' &&
         format !== 'zsav' &&
@@ -154,6 +163,9 @@ export function detectDatasetBindingFormat(
 
     if (lowerCasePath.endsWith('.sas7bdat')) {
         return 'sas7bdat';
+    }
+    if (lowerCasePath.endsWith('.xpt')) {
+        return 'xpt';
     }
     if (lowerCasePath.endsWith('.dta')) {
         return 'dta';
@@ -183,7 +195,7 @@ export function detectReadStatBindingFormat(
     const format = detectDatasetBindingFormat(filePath);
     if (format === 'rdata' || format === 'rds') {
         throw new Error(
-            `ReadStat readers support .sas7bdat, .dta, .sav, .zsav, and .por files. Got ${filePath}`,
+            `ReadStat readers support .sas7bdat, .xpt, .dta, .sav, .zsav, and .por files. Got ${filePath}`,
         );
     }
     return format;

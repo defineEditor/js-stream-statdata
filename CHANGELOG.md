@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.0]
+* Added support for SAS Transport (XPT v5 and XPT v8) file formats via ReadStat
+* Add getFormat() method to DatasetReader class, which allows to distinguish v5 and v8 XPT files.
+
 ## [0.4.0]
 * Renaming package to js-stream-statdata
 * Adding R data formats (rdata, rds) using librdata C Library
