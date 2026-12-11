@@ -4,7 +4,7 @@ js-stream-statdata is a TypeScript library for streaming and processing statisti
 
 It supports these formats:
 
-- SAS: `.sas7bdat`
+- SAS: `.sas7bdat`, `.xpt` (v5 and v8)
 - Stata: `.dta`
 - SPSS: `.sav`, `.zsav`, `.por`
 - R: `.RData`, `.rds`
@@ -13,7 +13,7 @@ The metadata shape follows CDISC Dataset-JSON 1.1 conventions.
 
 ## Features
 
-- Read metadata from SAS, Stata, SPSS, RData, and RDS datasets
+- Read metadata from SAS (`.sas7bdat`, `.xpt`), Stata, SPSS, RData, and RDS datasets
 - Read rows as arrays or keyed objects
 - Stream records with async iteration
 - Project selected columns
@@ -87,9 +87,11 @@ import DatasetSas7BDat, {
   DatasetReadStat,
   DatasetSpss,
   DatasetStata,
+  DatasetXpt,
 } from 'js-stream-statdata';
 
 const sasDataset = new DatasetSas7BDat('/path/to/sample.sas7bdat');
+const xptDataset = new DatasetXpt('/path/to/sample.xpt');
 const stataDataset = new DatasetStata('/path/to/sample.dta');
 const spssDataset = new DatasetSpss('/path/to/sample.zsav');
 const rdataDataset = new DatasetRData('/path/to/sample.RData');
@@ -206,11 +208,11 @@ Options:
 
 - `encoding?: BufferEncoding` default `utf8`
 - `checkExists?: boolean` default `false`
-- `format?: 'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por' | 'rdata' | 'rds'`
+- `format?: 'sas7bdat' | 'xpt' | 'dta' | 'sav' | 'zsav' | 'por' | 'rdata' | 'rds'`
 
 ### `new DatasetReadStat(filePath, options?)`
 
-Creates the ReadStat-backed reader (`'sas7bdat' | 'dta' | 'sav' | 'zsav' | 'por'`).
+Creates the ReadStat-backed reader (`'sas7bdat' | 'xpt' | 'dta' | 'sav' | 'zsav' | 'por'`).
 
 ### `new DatasetRData(filePath, options?)`
 

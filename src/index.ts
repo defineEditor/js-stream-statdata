@@ -1,6 +1,7 @@
 import DatasetReader, { DatasetReaderOptions } from './class/datasetReader';
 import DatasetReadStat, { DatasetReadStatOptions } from './class/datasetReadStat';
 import DatasetSas7BDat from './class/datasetSas7BDat';
+import DatasetXpt from './class/datasetXpt';
 import DatasetStata from './class/datasetStata';
 import DatasetSpss from './class/datasetSpss';
 import DatasetRData, { DatasetRDataOptions } from './class/datasetRData';
@@ -20,6 +21,9 @@ export function createDatasetReader(
     if (format === 'sas7bdat') {
         return new DatasetSas7BDat(filePath, options);
     }
+    if (format === 'xpt') {
+        return new DatasetXpt(filePath, options);
+    }
     if (format === 'dta') {
         return new DatasetStata(filePath, options);
     }
@@ -35,6 +39,7 @@ export {
     DatasetReader,
     DatasetReadStat,
     DatasetSas7BDat,
+    DatasetXpt,
     DatasetStata,
     DatasetSpss,
     DatasetRData,

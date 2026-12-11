@@ -7,6 +7,7 @@ import {
     DatasetReader,
     DatasetReadStat,
     DatasetSas7BDat,
+    DatasetXpt,
     DatasetStata,
     DatasetSpss,
     DatasetRData,
@@ -25,6 +26,11 @@ test('Factory returns SAS reader for sas7bdat files', async () => {
 });
 
 test('Native binding exposes separate format readers', () => {
+    expect(typeof binding.readXpt).toEqual('function');
+    expect(typeof binding.readXptAsync).toEqual('function');
+    expect(typeof binding.readXptStream).toEqual('function');
+    expect(typeof binding.getXptMetadata).toEqual('function');
+
     expect(typeof binding.readDta).toEqual('function');
     expect(typeof binding.readDtaAsync).toEqual('function');
     expect(typeof binding.readDtaStream).toEqual('function');
@@ -93,6 +99,50 @@ test('Generic ReadStat reader can read DTA files', async () => {
 
     expect(genericMetadata).toEqual(dtaMetadata);
     expect(genericData).toEqual(dtaData);
+});
+
+test('Factory returns XPT reader for xpt files (v5 and v8)', async () => {
+    const v5Path = path.join(__dirname, 'data', 'sample_v5.xpt');
+    const v8Path = path.join(__dirname, 'data', 'sample_v8.xpt');
+
+    const v5Reader = createDatasetReader(v5Path);
+    const v8Reader = createDatasetReader(v8Path);
+
+    expect(v5Reader).toBeInstanceOf(DatasetXpt);
+    expect(v8Reader).toBeInstanceOf(DatasetXpt);
+
+    await expect(v5Reader.getMetadata()).resolves.toMatchObject({
+        records: 5,
+        name: 'SAMPLE',
+    });
+    await expect(v8Reader.getMetadata()).resolves.toMatchObject({
+        records: 5,
+        name: 'SAMPLE_V8_DATASET',
+    });
+});
+
+test('Generic ReadStat and DatasetReader work with XPT files', async () => {
+    const v5Path = path.join(__dirname, 'data', 'sample_v5.xpt');
+    const v8Path = path.join(__dirname, 'data', 'sample_v8.xpt');
+
+    for (const filePath of [v5Path, v8Path]) {
+        const readStatReader = new DatasetReadStat(filePath);
+        const genericReader = new DatasetReader(filePath);
+        const xptReader = new DatasetXpt(filePath);
+
+        await expect(readStatReader.getMetadata()).resolves.toEqual(
+            await xptReader.getMetadata(),
+        );
+        await expect(genericReader.getMetadata()).resolves.toEqual(
+            await xptReader.getMetadata(),
+        );
+        await expect(readStatReader.getData({ start: 0 })).resolves.toEqual(
+            await xptReader.getData({ start: 0 }),
+        );
+        await expect(genericReader.getData({ start: 0 })).resolves.toEqual(
+            await xptReader.getData({ start: 0 }),
+        );
+    }
 });
 
 test('Factory returns Stata reader for dta files', () => {

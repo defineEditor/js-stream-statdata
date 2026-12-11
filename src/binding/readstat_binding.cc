@@ -44,6 +44,9 @@ struct context_t {
 // Enhanced metadata context structure
 struct metadata_context_t {
     int file_format_version;
+    int var_count;
+    int vars_seen;
+    size_t row_length;
     Napi::Env env;
     Napi::Object dataset;      // Store the result directly in the context
     Napi::Array columns;       // Store columns array directly
@@ -51,6 +54,9 @@ struct metadata_context_t {
     // Constructor with enhanced initialization
     metadata_context_t(Napi::Env e) :
         file_format_version(0),
+        var_count(0),
+        vars_seen(0),
+        row_length(0),
         env(e),
         dataset(Napi::Object::New(e)),
         columns(Napi::Array::New(e)) {}
@@ -149,6 +155,12 @@ static const format_binding_config_t POR_FORMAT = {
     "POR",
     "SPSS",
     &readstat_parse_por,
+};
+
+static const format_binding_config_t XPT_FORMAT = {
+    "XPT",
+    "SAS",
+    &readstat_parse_xport,
 };
 
 struct row_count_context_t {
@@ -794,6 +806,7 @@ static int handle_metadata_only(readstat_metadata_t *metadata, void *ctx) {
 
     // Create and initialize columns array
     int var_count = readstat_get_var_count(metadata);
+    context->var_count = var_count;
     context->columns = Napi::Array::New(context->env, var_count);
     context->dataset.Set("columns", context->columns);
 
@@ -850,6 +863,8 @@ static int handle_variable_metadata(int index, readstat_variable_t *variable, co
 
     // Include length if available
     size_t length = readstat_variable_get_storage_width(variable);
+    context->vars_seen++;
+    context->row_length += length;
     if (length > 0) {
         column.Set("length", Napi::Number::New(context->env, length));
     }
@@ -945,18 +960,21 @@ Napi::Value getZsavMetadata(const Napi::CallbackInfo& info) {
     return GetFormatMetadata(info, ZSAV_FORMAT);
 }
 
-Napi::Value getPorMetadata(const Napi::CallbackInfo& info) {
+static Napi::Value GetFormatMetadataWithRowCount(
+    const Napi::CallbackInfo& info,
+    const format_binding_config_t& formatConfig
+) {
     Napi::Env env = info.Env();
-    Napi::Value metadataValue = GetFormatMetadata(info, POR_FORMAT);
+    Napi::Value metadataValue = GetFormatMetadata(info, formatConfig);
     if (env.IsExceptionPending() || !metadataValue.IsObject()) {
         return env.Null();
     }
 
     std::string filePath = info[0].As<Napi::String>().Utf8Value();
     int64_t rowCount = 0;
-    readstat_error_t error = count_format_rows(filePath, POR_FORMAT, &rowCount);
+    readstat_error_t error = count_format_rows(filePath, formatConfig, &rowCount);
     if (error != READSTAT_OK) {
-        std::string errorMsg = "Failed to count POR rows: ";
+        std::string errorMsg = std::string("Failed to count ") + formatConfig.file_format + " rows: ";
         errorMsg += readstat_error_message(error);
         Napi::Error::New(env, errorMsg).ThrowAsJavaScriptException();
         return env.Null();
@@ -965,6 +983,190 @@ Napi::Value getPorMetadata(const Napi::CallbackInfo& info) {
     Napi::Object metadata = metadataValue.As<Napi::Object>();
     metadata.Set("records", Napi::Number::New(env, static_cast<double>(rowCount)));
     return metadata;
+}
+
+struct xpt_metadata_io_ctx_t {
+    readstat_open_handler orig_open;
+    readstat_close_handler orig_close;
+    readstat_seek_handler orig_seek;
+    readstat_read_handler orig_read;
+    readstat_update_handler orig_update;
+    void *orig_io_ctx;
+    metadata_context_t *metadata_ctx;
+    int64_t row_count;
+    bool row_count_computed;
+};
+
+static int xpt_metadata_open_handler(const char *path, void *io_ctx) {
+    xpt_metadata_io_ctx_t *ctx = static_cast<xpt_metadata_io_ctx_t *>(io_ctx);
+    return ctx->orig_open(path, ctx->orig_io_ctx);
+}
+
+static readstat_off_t xpt_metadata_seek_handler(
+    readstat_off_t offset,
+    readstat_io_flags_t whence,
+    void *io_ctx
+) {
+    xpt_metadata_io_ctx_t *ctx = static_cast<xpt_metadata_io_ctx_t *>(io_ctx);
+    return ctx->orig_seek(offset, whence, ctx->orig_io_ctx);
+}
+
+static ssize_t xpt_metadata_read_handler(void *buf, size_t nbyte, void *io_ctx) {
+    xpt_metadata_io_ctx_t *ctx = static_cast<xpt_metadata_io_ctx_t *>(io_ctx);
+    return ctx->orig_read(buf, nbyte, ctx->orig_io_ctx);
+}
+
+static readstat_error_t xpt_metadata_update_handler(
+    long file_size,
+    readstat_progress_handler progress_handler,
+    void *user_ctx,
+    void *io_ctx
+) {
+    xpt_metadata_io_ctx_t *ctx = static_cast<xpt_metadata_io_ctx_t *>(io_ctx);
+    return ctx->orig_update(file_size, progress_handler, user_ctx, ctx->orig_io_ctx);
+}
+
+static int xpt_metadata_close_handler(void *io_ctx) {
+    xpt_metadata_io_ctx_t *ctx = static_cast<xpt_metadata_io_ctx_t *>(io_ctx);
+    metadata_context_t *meta = ctx->metadata_ctx;
+
+    if (meta && meta->var_count > 0 && meta->vars_seen == meta->var_count && meta->row_length > 0) {
+        readstat_off_t obs_offset = ctx->orig_seek(0, READSTAT_SEEK_CUR, ctx->orig_io_ctx);
+        readstat_off_t file_size = ctx->orig_seek(0, READSTAT_SEEK_END, ctx->orig_io_ctx);
+
+        if (obs_offset >= 0 && file_size >= obs_offset) {
+            const int64_t row_length = static_cast<int64_t>(meta->row_length);
+            const int64_t data_size = static_cast<int64_t>(file_size - obs_offset);
+            const int64_t max_rows = data_size / row_length;
+
+            if (max_rows == 0) {
+                ctx->row_count = 0;
+                ctx->row_count_computed = true;
+            } else {
+                std::vector<char> row_buf(meta->row_length);
+                int64_t count = 0;
+                bool read_ok = true;
+
+                for (int64_t slot = max_rows - 1; slot >= 0; slot--) {
+                    readstat_off_t pos = obs_offset + static_cast<readstat_off_t>(slot * row_length);
+                    if (ctx->orig_seek(pos, READSTAT_SEEK_SET, ctx->orig_io_ctx) != pos) {
+                        read_ok = false;
+                        break;
+                    }
+
+                    size_t total_read = 0;
+                    while (total_read < meta->row_length) {
+                        ssize_t bytes_read = ctx->orig_read(
+                            row_buf.data() + total_read,
+                            meta->row_length - total_read,
+                            ctx->orig_io_ctx
+                        );
+                        if (bytes_read <= 0) {
+                            read_ok = false;
+                            break;
+                        }
+                        total_read += static_cast<size_t>(bytes_read);
+                    }
+                    if (!read_ok) {
+                        break;
+                    }
+
+                    bool row_is_blank = true;
+                    for (size_t i = 0; i < meta->row_length; i++) {
+                        if (row_buf[i] != ' ') {
+                            row_is_blank = false;
+                            break;
+                        }
+                    }
+
+                    if (!row_is_blank) {
+                        count = slot + 1;
+                        break;
+                    }
+                }
+
+                if (read_ok) {
+                    ctx->row_count = count;
+                    ctx->row_count_computed = true;
+                }
+            }
+        }
+    } else if (meta && meta->var_count == 0) {
+        ctx->row_count = 0;
+        ctx->row_count_computed = true;
+    }
+
+    return ctx->orig_close(ctx->orig_io_ctx);
+}
+
+Napi::Value getPorMetadata(const Napi::CallbackInfo& info) {
+    return GetFormatMetadataWithRowCount(info, POR_FORMAT);
+}
+
+Napi::Value getXptMetadata(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+
+    if (info.Length() < 1) {
+        Napi::TypeError::New(env, "Wrong number of arguments").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    std::string filePath = info[0].As<Napi::String>().Utf8Value();
+    metadata_context_t context(env);
+
+    readstat_parser_t *parser = readstat_parser_init();
+    readstat_set_metadata_handler(parser, &handle_metadata_only);
+    readstat_set_variable_handler(parser, &handle_variable_metadata);
+
+    xpt_metadata_io_ctx_t xpt_io = {
+        parser->io->open,
+        parser->io->close,
+        parser->io->seek,
+        parser->io->read,
+        parser->io->update,
+        parser->io->io_ctx,
+        &context,
+        0,
+        false,
+    };
+    int orig_io_ctx_needs_free = parser->io->io_ctx_needs_free;
+    parser->io->io_ctx_needs_free = 0;
+
+    readstat_set_open_handler(parser, &xpt_metadata_open_handler);
+    readstat_set_close_handler(parser, &xpt_metadata_close_handler);
+    readstat_set_seek_handler(parser, &xpt_metadata_seek_handler);
+    readstat_set_read_handler(parser, &xpt_metadata_read_handler);
+    readstat_set_update_handler(parser, &xpt_metadata_update_handler);
+    readstat_set_io_ctx(parser, &xpt_io);
+
+    readstat_error_t error = XPT_FORMAT.parse(parser, filePath.c_str(), &context);
+
+    parser->io->io_ctx = xpt_io.orig_io_ctx;
+    parser->io->io_ctx_needs_free = orig_io_ctx_needs_free;
+    readstat_parser_free(parser);
+
+    if (error != READSTAT_OK) {
+        std::string errorMsg = std::string("Failed to parse ") + XPT_FORMAT.file_format + " metadata: ";
+        errorMsg += readstat_error_message(error);
+        Napi::Error::New(env, errorMsg).ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    apply_format_metadata(&context, XPT_FORMAT, filePath);
+
+    int64_t rowCount = xpt_io.row_count;
+    if (!xpt_io.row_count_computed) {
+        readstat_error_t countError = count_format_rows(filePath, XPT_FORMAT, &rowCount);
+        if (countError != READSTAT_OK) {
+            std::string errorMsg = "Failed to count XPT rows: ";
+            errorMsg += readstat_error_message(countError);
+            Napi::Error::New(env, errorMsg).ThrowAsJavaScriptException();
+            return env.Null();
+        }
+    }
+
+    context.dataset.Set("records", Napi::Number::New(env, static_cast<double>(rowCount)));
+    return context.dataset;
 }
 
 // Node.js binding
@@ -1055,6 +1257,10 @@ Napi::Value ReadPor(const Napi::CallbackInfo& info) {
     return ReadFormat(info, POR_FORMAT);
 }
 
+Napi::Value ReadXpt(const Napi::CallbackInfo& info) {
+    return ReadFormat(info, XPT_FORMAT);
+}
+
 // Async wrapper around ReadStat
 static Napi::Value ReadFormatAsync(const Napi::CallbackInfo& info, const format_binding_config_t& formatConfig) {
     Napi::Env env = info.Env();
@@ -1109,6 +1315,10 @@ Napi::Value ReadZsavAsync(const Napi::CallbackInfo& info) {
 
 Napi::Value ReadPorAsync(const Napi::CallbackInfo& info) {
     return ReadFormatAsync(info, POR_FORMAT);
+}
+
+Napi::Value ReadXptAsync(const Napi::CallbackInfo& info) {
+    return ReadFormatAsync(info, XPT_FORMAT);
 }
 
 static Napi::Value ReadFormatStream(const Napi::CallbackInfo& info, const format_binding_config_t& formatConfig) {
@@ -1286,6 +1496,10 @@ Napi::Value ReadPorStream(const Napi::CallbackInfo& info) {
     return ReadFormatStream(info, POR_FORMAT);
 }
 
+Napi::Value ReadXptStream(const Napi::CallbackInfo& info) {
+    return ReadFormatStream(info, XPT_FORMAT);
+}
+
 Napi::Object InitReadStat(Napi::Env env, Napi::Object exports) {
     exports.Set("readSas7bdat", Napi::Function::New(env, ReadSas7bdat));
     exports.Set("readSas7bdatAsync", Napi::Function::New(env, ReadSas7bdatAsync));
@@ -1307,5 +1521,9 @@ Napi::Object InitReadStat(Napi::Env env, Napi::Object exports) {
     exports.Set("readPorAsync", Napi::Function::New(env, ReadPorAsync));
     exports.Set("readPorStream", Napi::Function::New(env, ReadPorStream));
     exports.Set("getPorMetadata", Napi::Function::New(env, getPorMetadata));
+    exports.Set("readXpt", Napi::Function::New(env, ReadXpt));
+    exports.Set("readXptAsync", Napi::Function::New(env, ReadXptAsync));
+    exports.Set("readXptStream", Napi::Function::New(env, ReadXptStream));
+    exports.Set("getXptMetadata", Napi::Function::New(env, getXptMetadata));
     return exports;
 }
